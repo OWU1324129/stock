@@ -1,43 +1,202 @@
 <!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
-    <script src="https://obniz.com/js/jquery-3.2.1.min.js"></script>
-    <script src="https://unpkg.com/obniz/obniz.js"></script>
+<html lang="ja">
 
-    <title>Obniz LED WS2812B</title>
-  </head>
-  <body>
-    <div id="obniz-debug"></div>
-    <h1>
-      Obniz LED WS2812B Sample
-    </h1>
-    <script>
-      const obniz = new Obniz("XXXX-XXXX"); // your obniz id
+<head>
+  <meta charset="UTF-8" />
 
-      obniz.onconnect = async function () {
-        // var leds = obniz.wired("WS2812B", { gnd: 0, vcc: 1, din: 2 }); // for obniz boards
-        var leds = obniz.wired("WS2812", { din: 26 }); // for M5 Atom lite
-        leds.rgbs([
-          [0x00, 0x66, 0x00],
-          [0x00, 0x00, 0x66],
-          [0x66, 0x00, 0x00],
-          [0x00, 0x66, 0x00],
-          [0x00, 0x00, 0x66],
-          [0x66, 0x00, 0x00],
-          [0x00, 0x66, 0x00],
-          [0x00, 0x00, 0x66],
-          [0x66, 0x00, 0x00],
-          [0x00, 0x66, 0x00],
-          [0x00, 0x00, 0x66],
-          [0x66, 0x00, 0x00],
-          [0x00, 0x66, 0x00],
-          [0x00, 0x00, 0x66],
-          [0x66, 0x66, 0x66]
-        ]);
-      };
-    </script>
-  </body>
+  <script src="https://unpkg.com/obniz/obniz.js"></script>
+
+  <title>スプレッドシート在庫管理</title>
+
+  <style>
+    body {
+      font-family: sans-serif;
+      padding: 20px;
+    }
+
+    #status {
+      font-size: 28px;
+      margin-top: 20px;
+      font-weight: bold;
+    }
+
+    #stock {
+      font-size: 22px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>Googleスプレッドシート 在庫管理</h1>
+
+  <div id="status">
+    起動中...
+  </div>
+
+  <div id="stock"></div>
+
+  <script>
+
+    // =========================
+    // obniz ID
+    // =========================
+    const obniz = new Obniz("XXXX-XXXX");
+
+    // =========================
+    // スプレッドシートID
+    // =========================
+    const sheetId = "1TXdVXtk5xHDe5GG6Og2ypgoPG3To_oAJ6qiR-A3pDU0";
+
+    // シート名
+    const sheetName = "obniz";
+
+    let leds;
+
+    // =========================
+    // obniz接続
+    // =========================
+    obniz.onconnect = async function () {
+
+      leds = obniz.wired("WS2812", {
+        din: 26
+      });
+
+      setColor(0, 0, 255);
+
+      document.getElementById("status").innerText =
+        "接続完了 🔵";
+
+      // 初回取得
+      checkStock();
+
+      // 30秒ごと更新
+      setInterval(checkStock, 30000);
+    };
+
+    // =========================
+    // LED色変更
+    // =========================
+    function setColor(r, g, b) {
+
+      const colors = [];
+
+      for (let i = 0; i < 25; i++) {
+        colors.push([r, g, b]);
+      }
+
+      leds.rgbs(colors);
+    }
+
+    // =========================
+    // 在庫取得
+    // =========================
+    async function checkStock() {
+
+      try {
+
+        document.getElementById("status").innerText =
+          "在庫確認中...";
+
+        // Google Sheets CSV取得
+        // 修正後の記述（CSVエクスポート用URL）
+const url = `https://docs.google.com/spreadsheets/d/1TXdVXtk5xHDe5GG6Og2ypgoPG3To_oAJ6qiR-A3pDU0/export?format=csv`;
+        const response = await fetch(url);
+
+        const text = await response.text();
+
+        console.log(text);
+
+        // CSV分割
+        const rows = text.split("\n");
+
+        // 2行目取得
+        const data = rows[1].split(",");
+
+        // 在庫数
+        const stock = parseInt(data[1]);
+
+        document.getElementById("stock").innerText =
+          "現在在庫: " + stock;
+
+        // =========================
+        // 在庫あり
+        // =========================
+        if (stock >= 10) {
+
+          setColor(0, 40, 0);
+
+          document.getElementById("status").innerText =
+            "在庫あり 🟢";
+        }
+
+        // =========================
+        // 残りわずか
+        // =========================
+        else if (stock > 0) {
+
+          blinkYellow();
+
+          document.getElementById("status").innerText =
+            "残りわずか 🟡";
+        }
+
+        // =========================
+        // 在庫なし
+        // =========================
+        else {
+
+          setColor(50, 0, 0);
+
+          document.getElementById("status").innerText =
+            "在庫なし 🔴";
+        }
+
+      } catch (error) {
+
+        console.error(error);
+
+        setColor(150, 0, 150);
+
+        document.getElementById("status").innerText =
+          "取得エラー 🟣";
+      }
+    }
+// ==========================================
+// 自動で定期実行する設定
+// ==========================================
+
+
+    // =========================
+    // 黄色点滅
+    // =========================
+    async function blinkYellow() {
+
+      for (let i = 0; i < 5; i++) {
+
+        setColor(25, 17, 0);
+
+        await obniz.wait(300);
+
+        setColor(0, 0, 0);
+
+        await obniz.wait(300);
+      }
+
+      setColor(255, 180, 0);
+    }
+
+    // 1. ページを開いたときに、まず最初の1回を実行
+checkStock();
+
+// 2. その後は、指定した時間ごと（例: 3秒ごと）に自動で実行
+// ※ 3000ミリ秒 = 3秒
+setInterval(checkStock, 30000);
+
+
+  </script>
+
+</body>
+
 </html>
